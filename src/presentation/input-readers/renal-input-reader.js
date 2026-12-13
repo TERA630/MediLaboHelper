@@ -21,7 +21,9 @@
       una: dom.getNum('una'),
       uk: dom.getNum('uk'),
       uua: dom.getNum('uua'),
-      uun: dom.getNum('uun')
+      uun: dom.getNum('uun'),
+      urineOsmolality: dom.getNum('urine_osmolality'),
+      plasmaOsmolality: dom.getNum('plasma_osmolality')
     };
   }
 

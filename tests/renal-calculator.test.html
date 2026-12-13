@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="UTF-8" /><title>Renal calculator tests</title></head>
+<body data-test-result="running">
+  <pre id="results"></pre>
+  <script src="../src/domain/renal/renal-calculator.js"></script>
+  <script src="../src/presentation/input-readers/renal-input-reader.js"></script>
+  <script src="renal-calculator.test.js"></script>
+  <script>
+    document.getElementById('results').textContent = window.renalTestResult || 'FAIL';
+    document.body.setAttribute('data-test-result', window.renalTestResult ? 'passed' : 'failed');
+  </script>
+</body>
+</html>

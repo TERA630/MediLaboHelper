@@ -20,6 +20,11 @@
     var evalMode = input.evalMode || 'ckd_eval';
 
     var messages = [];
+    var abnormalNa = na > 0 && (na < 135 || na > 145);
+    var lowK = k > 0 && k < 3.5;
+    var highK = k > 5.0;
+    var hasUrineNa = typeof una === 'number' && isFinite(una) && una >= 0;
+    var hasUrineK = typeof uk === 'number' && isFinite(uk) && uk >= 0;
 
     // BMI 計算と体型判定
     var bmi = null;
@@ -98,12 +103,12 @@
       calcResults.feun = feun;
     }
 
-    if (na && scr && ucr && una) {
+    if (na > 0 && scr > 0 && ucr > 0 && hasUrineNa) {
       var fena = (una * scr) / (na * ucr) * 100;
       calcResults.fena = fena;
     }
 
-    if (k && scr && ucr && uk) {
+    if (k > 0 && scr > 0 && ucr > 0 && hasUrineK) {
       var fek = (uk * scr) / (k * ucr) * 100;
       calcResults.fek = fek;
     }
@@ -189,22 +194,39 @@
 
     if (calcResults.fena !== null) {
       messages.push('FENa: ' + calcResults.fena.toFixed(2) + ' %');
-      if (scr > 1.2) {
-        var noteFena =
-          calcResults.fena > 2 ? '腎性：急性尿細管壊死' :
-          calcResults.fena < 1 ? '腎前性を示唆' :
-          '';
-        if (noteFena) messages.push('⇒ ' + noteFena);
+      if (abnormalNa && calcResults.fena < 1) {
+        messages.push('⇒ 腎臓のNa保持亢進');
       }
+    }
+
+    if (abnormalNa && hasUrineNa) {
+      messages.push('尿中Na: ' + una + ' mEq/L ⇒ ' +
+        (una <= 30 ? '有効循環血漿量低下示唆' : '腎性Na喪失'));
     }
 
     if (calcResults.fek !== null) {
       messages.push('FEK: ' + calcResults.fek.toFixed(2) + ' %');
+      if (highK && calcResults.fek > 15) {
+        messages.push('⇒ 腎臓のK排泄反応あり');
+      } else if (lowK && calcResults.fek < 4) {
+        messages.push('⇒ 腎臓のK保持反応あり');
+      } else if (lowK && calcResults.fek > 10) {
+        messages.push('⇒ 腎性喪失の可能性');
+      }
+    }
+
+    if ((lowK || highK) && hasUrineK && ucr > 0) {
+      // 尿K (mEq/L) / 尿Cr (mg/dL) を mEq/gCr に換算する。
+      var urineKCrRatio = uk / ucr * 100;
+      var noteKCr = lowK
+        ? (urineKCrRatio > 13 ? ' ⇒ 腎性喪失の可能性' : ' ⇒ 腎臓のK保持反応あり')
+        : '';
+      messages.push('尿中K/Cr比: ' + urineKCrRatio.toFixed(2) + ' mEq/gCr' + noteKCr);
     }
 
     if (calcResults.feua !== null) {
       var noteFeua =
-        calcResults.feua < 10 ? '尿酸排泄低下。あるいは腎前性' :
+        calcResults.feua < 10 ? (scr > 1.2 ? '尿酸排泄低下。あるいは腎前性' : '尿酸排泄低下') :
         calcResults.feua <= 15 ? '境界領域' :
         '尿酸産生過剰型';
       messages.push('FEUa: ' + calcResults.feua.toFixed(2) + ' % ⇒ ' + noteFeua);
