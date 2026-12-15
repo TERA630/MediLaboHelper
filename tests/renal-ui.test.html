@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="UTF-8" /><title>Renal UI tests</title></head>
+<body data-test-result="running">
+  <pre id="results">Running...</pre>
+  <iframe id="app" src="../Medcalc4.html" title="Renal test target"></iframe>
+  <script>
+    document.getElementById('app').addEventListener('load', function () {
+      var doc = this.contentDocument;
+      var count = 0;
+      function assert(condition, message) {
+        if (!condition) throw new Error(message);
+        count++;
+      }
+      function set(id, value) {
+        var element = doc.getElementById(id);
+        element.value = value;
+        element.dispatchEvent(new Event('input', {bubbles:true}));
+      }
+      function result() { return doc.getElementById('renal-output').textContent; }
+      try {
+        function hasCalculation() { return result().indexOf('血漿浸透圧（計算値）：255.0 mOsm/kg H₂O') >= 0; }
+        assert(!doc.getElementById('calculated_plasma_osmolality'), 'calculation input removed');
+        assert(doc.getElementById('renal').textContent.indexOf('2 × Na') < 0, 'formula is not displayed');
+        assert(doc.querySelector('label[for="renal_glucose"]').textContent === '血糖（随時）', 'random glucose label');
+        assert(doc.getElementById('plasma_osmolality').nextElementSibling.textContent.indexOf('（275～290）') === 0, 'plasma range');
+        assert(doc.getElementById('urine_osmolality').nextElementSibling.textContent.indexOf('（50～1300）') === 0, 'urine range');
+        set('glu', 90);
+        set('na', 120);
+        set('renal_glucose', 180);
+        assert(!hasCalculation(), 'missing BUN prevents calculation');
+        set('bun', 14);
+        assert(hasCalculation(), 'calculation updates on input');
+        assert(doc.getElementById('glu').value === '90', 'random glucose does not change fasting glucose');
+        set('urine_osmolality', 50);
+        assert(result().indexOf('尿浸透圧：50mOsm → 尿は適切に希釈') >= 0, 'calculated evaluation');
+        assert(result().indexOf('に基づく評価') < 0, 'evaluation prefix removed');
+        set('plasma_osmolality', 290);
+        assert(result().indexOf('希釈') < 0 && hasCalculation(), 'measured value takes priority without overwriting calculation');
+        set('plasma_osmolality', '');
+        set('urine_osmolality', 300);
+        assert(result().indexOf('尿浸透圧：300mOsm → 希釈反応欠如') >= 0, 'clearing measurement restores calculated evaluation');
+        set('glu', 100);
+        assert(doc.getElementById('renal_glucose').value === '180' && hasCalculation(), 'fasting glucose does not change random glucose');
+        set('bun', '');
+        assert(!hasCalculation() && result().indexOf('希釈') < 0, 'clearing input removes stale calculation and comment');
+        set('plasma_osmolality', 250);
+        assert(result().indexOf('尿浸透圧：300mOsm → 希釈反応欠如') >= 0, 'measurement works without calculation inputs');
+        document.body.setAttribute('data-test-result', 'passed');
+        document.getElementById('results').textContent = 'PASS: ' + count + ' renal UI checks';
+      } catch (error) {
+        document.body.setAttribute('data-test-result', 'failed');
+        document.getElementById('results').textContent = 'FAIL: ' + error.message;
+      }
+    });
+  </script>
+</body>
+</html>

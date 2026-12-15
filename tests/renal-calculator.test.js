@@ -39,13 +39,51 @@
   check({scr:1.3,ua:6,ucr:100,uua:40}, ['尿酸排泄低下。あるいは腎前性']);
   check({urineOsmolality:500,plasmaOsmolality:290}, [], ['浸透圧']);
 
+  var dilutionComments = ['尿は適切に希釈', '希釈反応欠如'];
+  [99.9, 100, 180, 260, 260.1].forEach(function (urine) {
+    [259.9, 260, 260.1].forEach(function (plasma) {
+      var expected = plasma < 260 && urine < 100 ? [dilutionComments[0]] :
+        plasma < 260 && urine > 260 ? [dilutionComments[1]] : [];
+      check({plasmaOsmolality: plasma, urineOsmolality: urine}, expected,
+        dilutionComments.filter(function (comment) { return expected.indexOf(comment) < 0; }));
+    });
+  });
+  check({na:120,glucose:180,bun:14,urineOsmolality:50}, ['尿浸透圧：50mOsm → ' + dilutionComments[0]], ['に基づく評価']);
+  check({na:120,glucose:180,bun:14,urineOsmolality:300,evalMode:'drug_dose'}, ['尿浸透圧：300mOsm → ' + dilutionComments[1]], ['に基づく評価']);
+  check({na:120,glucose:180,bun:14,plasmaOsmolality:290,urineOsmolality:50}, [], dilutionComments);
+  check({na:140,glucose:180,bun:14,plasmaOsmolality:250,urineOsmolality:50}, ['尿浸透圧：50mOsm → ' + dilutionComments[0]]);
+  check({plasmaOsmolality:250}, [], dilutionComments);
+  check({urineOsmolality:50}, [], dilutionComments);
+  [null, undefined, NaN, Infinity, -1, '50'].forEach(function (invalid) {
+    check({plasmaOsmolality:250,urineOsmolality:invalid}, [], dilutionComments);
+    check({plasmaOsmolality:invalid,urineOsmolality:50}, [], dilutionComments);
+    ['na', 'glucose', 'bun'].forEach(function (key) {
+      var values = {na:140,glucose:180,bun:14};
+      values[key] = invalid;
+      if (window.MedcalcDomain.calculateRenal(values).calculatedPlasmaOsmolality !== null) {
+        throw new Error('Invalid calculation input accepted: ' + key + '=' + invalid);
+      }
+      count++;
+    });
+  });
+  if (window.MedcalcDomain.calculateRenal({na:140,glucose:180,bun:14}).calculatedPlasmaOsmolality !== 295) {
+    throw new Error('Calculated plasma osmolality formula');
+  }
+  if (window.MedcalcDomain.calculateRenal({na:120,glucose:0,bun:0}).calculatedPlasmaOsmolality !== 240) {
+    throw new Error('Zero glucose/BUN must be accepted');
+  }
+  count += 2;
+  // 表示では260.0に丸められても、判定には丸める前の値を使う。
+  check({na:120,glucose:179.64,bun:28,urineOsmolality:50}, [dilutionComments[0]]);
+
   window.MedcalcDom = {
-    getNum: function (id) { return id === 'urine_osmolality' ? 500 : id === 'plasma_osmolality' ? 290 : null; },
+    getNum: function (id) { return id === 'urine_osmolality' ? 500 : id === 'plasma_osmolality' ? 290 : id === 'renal_glucose' ? 180 : null; },
     getSelectValue: function () { return 'ckd_eval'; }
   };
   window.MedcalcInputReaders.readPatientContext = function () { return {}; };
   var input = window.MedcalcInputReaders.readRenalInput();
   if (input.urineOsmolality !== 500 || input.plasmaOsmolality !== 290) throw new Error('Osmolality input mapping');
+  if (input.glucose !== 180) throw new Error('Random glucose input mapping');
   count++;
   window.renalTestResult = 'PASS: ' + count + ' renal checks';
 })();

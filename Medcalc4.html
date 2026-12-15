@@ -345,6 +345,12 @@
       </div>
 
       <div class="input-tile">
+        <label for="renal_glucose">血糖（随時）</label>
+        <input type="number" id="renal_glucose" step="any" min="0" />
+        <span>mg/dL</span>
+      </div>
+
+      <div class="input-tile">
         <label for="cys">血清シスタチンC</label>
         <input type="number" id="cys" step="any" />
         <span>mg/L</span>
@@ -400,14 +406,15 @@
       <div class="input-tile">
         <label for="urine_osmolality">尿浸透圧</label>
         <input type="number" id="urine_osmolality" step="any" min="0" />
-        <span>mOsm/kg H₂O</span>
+        <span>（50～1300）mOsm/kg H₂O</span>
       </div>
 
       <div class="input-tile">
-        <label for="plasma_osmolality">血漿浸透圧</label>
+        <label for="plasma_osmolality">血漿浸透圧（実測値）</label>
         <input type="number" id="plasma_osmolality" step="any" min="0" />
-        <span>mOsm/kg H₂O</span>
+        <span>（275～290）mOsm/kg H₂O</span>
       </div>
+
     </div>
 
     <div class="output-area" id="renal-output"></div>

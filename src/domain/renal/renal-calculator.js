@@ -1,6 +1,63 @@
 (function (global) {
   'use strict';
 
+  var PLASMA_OSMOLALITY_RANGES = [
+    { min: 0, max: 260, label: 'LOW' },
+    { min: 260, max: Infinity, label: 'OTHER' }
+  ];
+  var URINE_OSMOLALITY_RANGES = [
+    { min: 0, max: 100, label: 'DILUTE' },
+    { min: 100, max: 260, label: 'INTERMEDIATE' },
+    { min: 260, max: Infinity, label: 'HIGH' }
+  ];
+  var OSMOLALITY_EVIDENCE_RULES = [
+    { source: 'plasma', label: 'LOW', code: 'LOW_PLASMA' },
+    { source: 'urine', label: 'DILUTE', code: 'DILUTE_URINE' },
+    // 260ちょうどは分類上HIGHだが、評価条件は厳密な「260超」。
+    { source: 'urine', label: 'HIGH', exclusiveMin: 260, code: 'HIGH_URINE' }
+  ];
+  var OSMOLALITY_DECISION_TABLE = [
+    { requiredCodes: ['LOW_PLASMA', 'DILUTE_URINE'], minScore: 2, message: '尿は適切に希釈' },
+    { requiredCodes: ['LOW_PLASMA', 'HIGH_URINE'], minScore: 2, message: '希釈反応欠如' }
+  ];
+
+  function isNonNegativeNumber(value) {
+    return typeof value === 'number' && isFinite(value) && value >= 0;
+  }
+
+  function classifyByRange(value, ranges) {
+    if (!isNonNegativeNumber(value)) return null;
+    for (var i = 0; i < ranges.length; i++) {
+      if (ranges[i].min <= value && value < ranges[i].max) return ranges[i];
+    }
+    return null;
+  }
+
+  function evaluateOsmolality(plasma, urine) {
+    var values = { plasma: plasma, urine: urine };
+    var findings = {
+      plasma: classifyByRange(plasma, PLASMA_OSMOLALITY_RANGES),
+      urine: classifyByRange(urine, URINE_OSMOLALITY_RANGES)
+    };
+    var atoms = OSMOLALITY_EVIDENCE_RULES.filter(function (rule) {
+      var finding = findings[rule.source];
+      return finding && finding.label === rule.label &&
+        (typeof rule.exclusiveMin === 'undefined' || values[rule.source] > rule.exclusiveMin);
+    }).map(function (rule) {
+      return {
+        target: 'URINE_DILUTION_RESPONSE', code: rule.code, source: rule.source,
+        direction: 'support', weight: 1, confidence: 'strong', message: ''
+      };
+    });
+    var score = atoms.reduce(function (total, atom) { return total + atom.weight; }, 0);
+    var codes = atoms.map(function (atom) { return atom.code; });
+    return OSMOLALITY_DECISION_TABLE.filter(function (rule) {
+      return score >= rule.minScore && rule.requiredCodes.every(function (code) {
+        return codes.indexOf(code) >= 0;
+      });
+    }).map(function (rule) { return rule.message; });
+  }
+
   function calculateRenalDomain(input) {
     var age = input.age;
     var weight = input.weight;
@@ -20,6 +77,19 @@
     var evalMode = input.evalMode || 'ckd_eval';
 
     var messages = [];
+    var calculatedPlasmaOsmolality = null;
+    if (isNonNegativeNumber(na) && na > 0 &&
+        isNonNegativeNumber(input.glucose) && isNonNegativeNumber(bun)) {
+      var calculated = 2 * na + input.glucose / 18 + bun / 2.8;
+      if (isFinite(calculated)) calculatedPlasmaOsmolality = calculated;
+    }
+    // 実測値を優先。空欄（null / undefined）の場合のみ計算値を使用する。
+    var hasMeasuredPlasma = input.plasmaOsmolality !== null && typeof input.plasmaOsmolality !== 'undefined';
+    var evaluationPlasma = hasMeasuredPlasma ? input.plasmaOsmolality : calculatedPlasmaOsmolality;
+    var osmolalityMessages = evaluateOsmolality(evaluationPlasma, input.urineOsmolality);
+    if (osmolalityMessages.length) {
+      messages.push('尿浸透圧：' + input.urineOsmolality + 'mOsm → ' + osmolalityMessages[0]);
+    }
     var abnormalNa = na > 0 && (na < 135 || na > 145);
     var lowK = k > 0 && k < 3.5;
     var highK = k > 5.0;
@@ -246,7 +316,7 @@
       messages.push('推定K摂取量: ' + calcResults.kEstimate.toFixed(1) + ' mEq/day（田中法）');
     }
 
-    return { messages: messages };
+    return { messages: messages, calculatedPlasmaOsmolality: calculatedPlasmaOsmolality };
   }
 
   global.MedcalcDomain = global.MedcalcDomain || {};

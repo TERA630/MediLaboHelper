@@ -13,6 +13,7 @@
       evalMode: dom.getSelectValue('renal_mode'),
       scr: dom.getNum('scr'),
       bun: dom.getNum('bun'),
+      glucose: dom.getNum('renal_glucose'),
       cys: dom.getNum('cys'),
       na: dom.getNum('na'),
       k: dom.getNum('k'),
