@@ -2,8 +2,8 @@
   'use strict';
 
   var PLASMA_OSMOLALITY_RANGES = [
-    { min: 0, max: 260, label: 'LOW' },
-    { min: 260, max: Infinity, label: 'OTHER' }
+    { min: 0, max: 275, label: 'LOW' },
+    { min: 275, max: Infinity, label: 'OTHER' }
   ];
   var URINE_OSMOLALITY_RANGES = [
     { min: 0, max: 100, label: 'DILUTE' },

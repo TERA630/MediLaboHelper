@@ -41,9 +41,9 @@
 
   var dilutionComments = ['尿は適切に希釈', '希釈反応欠如'];
   [99.9, 100, 180, 260, 260.1].forEach(function (urine) {
-    [259.9, 260, 260.1].forEach(function (plasma) {
-      var expected = plasma < 260 && urine < 100 ? [dilutionComments[0]] :
-        plasma < 260 && urine > 260 ? [dilutionComments[1]] : [];
+    [259.9, 260, 274.9, 275, 275.1].forEach(function (plasma) {
+      var expected = plasma < 275 && urine < 100 ? [dilutionComments[0]] :
+        plasma < 275 && urine > 260 ? [dilutionComments[1]] : [];
       check({plasmaOsmolality: plasma, urineOsmolality: urine}, expected,
         dilutionComments.filter(function (comment) { return expected.indexOf(comment) < 0; }));
     });
@@ -73,8 +73,9 @@
     throw new Error('Zero glucose/BUN must be accepted');
   }
   count += 2;
-  // 表示では260.0に丸められても、判定には丸める前の値を使う。
-  check({na:120,glucose:179.64,bun:28,urineOsmolality:50}, [dilutionComments[0]]);
+  // 表示では275.0に丸められても、判定には丸める前の値を使う。
+  check({na:130,glucose:89.64,bun:28,urineOsmolality:50}, [dilutionComments[0]]);
+  check({na:130,glucose:90,bun:28,urineOsmolality:50}, [], dilutionComments);
 
   window.MedcalcDom = {
     getNum: function (id) { return id === 'urine_osmolality' ? 500 : id === 'plasma_osmolality' ? 290 : id === 'renal_glucose' ? 180 : null; },
